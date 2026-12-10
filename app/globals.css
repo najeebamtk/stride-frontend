@@ -1,26 +1,238 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/*
+ * Tailwind 4 is configured in CSS instead of tailwind.config.js.
+ * Custom colours and fonts are registered here so Tailwind generates
+ * utility classes for them: bg-accent, text-accent, border-dark-border, etc.
+ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+
+  /* Electric blue accent */
+  --color-accent: #3B82F6;
+  --color-accent-hover: #2563EB;
+  --color-accent-light: #DBEAFE;
+  --color-accent-soft: rgba(59, 130, 246, 0.1);
+
+  /* Dark surfaces */
+  --color-dark: #111111;
+  --color-dark-lighter: #1a1a1a;
+  --color-dark-card: #1f1f1f;
+  --color-dark-border: #2a2a2a;
+  --color-dark-text: #999999;
+  --color-dark-text-bright: #eeeeee;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/*
+ * Magento CMS pages (About Us, FAQ, policies…).
+ * Their HTML is written in the Magento admin, so it can't carry Tailwind classes:
+ * these rules style plain <h2>, <p>, <ul>, <a>, <details> inside .cms-content instead.
+ * The page header, menus and "On this page" come from components/cms/InfoPageShell.tsx.
+ */
+@layer components {
+  .cms-content {
+    max-width: 44rem;
+    font-size: 1.0625rem;
+    line-height: 1.75;
+    color: var(--color-stone-600);
+  }
+  .cms-content > * + * {
+    margin-top: 1.1rem;
+  }
+
+  /* Each section starts with a rule, so long policies are easy to scan. */
+  .cms-content h2 {
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--color-stone-200);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    color: var(--color-stone-900);
+    scroll-margin-top: 7rem;
+  }
+  .cms-content > h2:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .cms-content h3 {
+    margin-top: 2rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--color-stone-900);
+  }
+  .cms-content a {
+    font-weight: 500;
+    color: var(--color-stone-900);
+    text-decoration: underline;
+    text-decoration-color: var(--color-stone-300);
+    text-underline-offset: 4px;
+    transition: color 0.15s, text-decoration-color 0.15s;
+  }
+  .cms-content a:hover {
+    color: var(--color-accent);
+    text-decoration-color: currentColor;
+  }
+  .cms-content strong {
+    font-weight: 600;
+    color: var(--color-stone-900);
+  }
+  .cms-content ul,
+  .cms-content ol {
+    padding-left: 1.25rem;
+  }
+  .cms-content ul {
+    list-style: disc;
+  }
+  .cms-content ol {
+    list-style: decimal;
+  }
+  .cms-content li {
+    padding-left: 0.25rem;
+  }
+  .cms-content li::marker {
+    color: var(--color-stone-400);
+  }
+  .cms-content ol li::marker {
+    font-weight: 600;
+    color: var(--color-stone-900);
+  }
+  .cms-content li + li {
+    margin-top: 0.6rem;
+  }
+  /* Intro and date when they're left in the body (the page header normally shows them). */
+  .cms-content .cms-lead {
+    font-size: 1.1875rem;
+    color: var(--color-stone-700);
+  }
+  .cms-content .cms-updated {
+    font-size: 0.875rem;
+    color: var(--color-stone-500);
+  }
+  .cms-content img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 1.5rem;
+  }
+  .cms-content table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+  }
+  .cms-content th,
+  .cms-content td {
+    border-bottom: 1px solid var(--color-stone-200);
+    padding: 0.75rem 0.5rem;
+    text-align: left;
+  }
+  .cms-content th {
+    font-weight: 600;
+    color: var(--color-stone-900);
+  }
+
+  /* FAQ: each <details> is a question that opens and closes (no JavaScript needed). */
+  .cms-content details {
+    border-bottom: 1px solid var(--color-stone-200);
+  }
+  .cms-content h2 + details {
+    margin-top: 1.25rem;
+    border-top: 1px solid var(--color-stone-200);
+  }
+  .cms-content details + details {
+    margin-top: 0;
+  }
+  .cms-content summary {
+    display: flex;
+    cursor: pointer;
+    list-style: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 1.15rem 0;
+    font-weight: 500;
+    color: var(--color-stone-900);
+    transition: color 0.15s;
+  }
+  .cms-content summary:hover {
+    color: var(--color-accent);
+  }
+  .cms-content summary::-webkit-details-marker {
+    display: none;
+  }
+  .cms-content summary::after {
+    content: "";
+    flex-shrink: 0;
+    width: 0.6rem;
+    height: 0.6rem;
+    margin-right: 0.25rem;
+    border-right: 2px solid var(--color-stone-400);
+    border-bottom: 2px solid var(--color-stone-400);
+    transform: translateY(-25%) rotate(45deg);
+    transition: transform 0.2s;
+  }
+  .cms-content details[open] summary::after {
+    transform: translateY(25%) rotate(-135deg);
+  }
+  .cms-content summary:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
+    border-radius: 0.25rem;
+  }
+  .cms-content details > p {
+    margin-top: 0;
+    padding-bottom: 1.25rem;
+    padding-right: 2rem;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cms-content summary::after,
+    .cms-content a,
+    .cms-content summary {
+      transition: none;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* "On this page" links glide to their section (instantly for "reduce motion" users). */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/*
+ * Scroll reveal (components/home/Reveal.tsx).
+ * Sections fade and slide up when they first scroll into view; cards inside an
+ * element marked data-stagger follow one after another. Only when the shopper
+ * hasn't asked for reduced motion.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-pending {
+    opacity: 0;
+    transform: translateY(2rem);
+  }
+  .reveal-in {
+    animation: reveal-up 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .reveal-in [data-stagger] > * {
+    animation: reveal-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(150ms + var(--stagger-index, 0) * 80ms);
+  }
+  [data-stagger] > :nth-child(2) { --stagger-index: 1; }
+  [data-stagger] > :nth-child(3) { --stagger-index: 2; }
+  [data-stagger] > :nth-child(4) { --stagger-index: 3; }
+  [data-stagger] > :nth-child(5) { --stagger-index: 4; }
+  [data-stagger] > :nth-child(n + 6) { --stagger-index: 5; }
+}
+
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(2rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }

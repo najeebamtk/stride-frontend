@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -s -X POST http://localhost/graphql -H 'Content-Type: application/json' -d '{\"query\":\"{ storeConfig { store_name base_currency_code } }\"}')",
+      "Bash(python3 -m json.tool)",
+      "Bash(curl -s -X POST http://localhost/graphql -H 'Content-Type: application/json' -d '{\"query\":\"{ categories\\(filters:{}\\) { items { id name children_count children { id name url_key } } } }\"}')",
+      "Bash(curl -s -X POST http://localhost/graphql -H 'Content-Type: application/json' -d '{\"query\":\"{ products\\(search:\\\\\"\\\\\", pageSize:5\\) { total_count items { name sku url_key } } }\"}')",
+      "Bash(php bin/magento admin:user:list)",
+      "Bash(php bin/magento config:show web/unsecure/base_url)",
+      "Bash(mysql -u magento magento -e \"SELECT username FROM admin_user LIMIT 5;\")",
+      "Bash(pip3 install *)",
+      "Bash(node /tmp/claude-1000/-home-codilar-nextjs-magento-frontend/7a2b5046-417e-4d0a-84d1-02322337d799/scratchpad/upload_images.mjs)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" -A \"Mozilla/5.0\" \"https://unsplash.com/s/photos/loafers-shoes\")",
+      "Bash(curl -sL -o /dev/null -w \"%{http_code}\" -A \"Mozilla/5.0\" \"https://unsplash.com/s/photos/loafers-shoes\")",
+      "Bash(curl -sL -o /tmp/test_unsplash.jpg -w \"%{http_code} %{size_download}\" \"https://images.unsplash.com/photo-1560769629-975ec94e6a86?w=800&q=80&fit=crop&auto=format\")",
+      "WebFetch(domain:unsplash.com)"
+    ]
+  }
+}
