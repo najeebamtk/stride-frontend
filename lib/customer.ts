@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { magentoQuery, MagentoAuthError } from "./magento";
+import { GIFT_CARD_FIELDS } from "./gift-data";
 import { getCustomerToken } from "./session";
 import type { Customer, CustomerOrderDetail, CustomerOrderFull, LoyaltyReward } from "./types";
 
@@ -152,6 +153,16 @@ export async function getCustomerOrder(
               billing_address { ${ORDER_ADDRESS_FIELDS} }
               payment_methods { name type }
               applied_coupons { code }
+              codilar_gift_options {
+                gift_wrap
+                gift_wrap_amount { value currency }
+                ship_as_gift
+                gift_receipt
+                gift_message { to from message }
+                gift_card_code
+                gift_card_amount { value currency }
+                issued_gift_cards { ${GIFT_CARD_FIELDS} }
+              }
               items {
                 id
                 product_name

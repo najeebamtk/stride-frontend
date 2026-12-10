@@ -46,6 +46,17 @@ photo, so the PDP gallery switches when a colour is picked. A few sizes have 0 s
   `ORDERS_REQUIRED = 3` in `Model/Config.php`; the 30% itself is a cart price rule in admin.
 - **`Codilar_BestSellersGraphQl`** — `bestSellingProducts(days, pageSize) { sku }`, counts real order
   lines for "Trending now". The frontend falls back to biggest-discount order if it's unavailable.
+- **`Codilar_Gifting`** — gift wrapping (paid, a quote total), gift message (Magento's own GiftMessage,
+  turned on by a data patch), "ship as a gift" + gift receipt flags, and gift cards. Community Edition has
+  no gift wrap/gift card, so this module adds them. Settings: Stores > Configuration > Codilar > Gifting
+  (wrap fee $4.99, amounts 25/50/100/150, custom $10–500, valid 365 days, card goes live when the order is
+  **invoiced**). Admin: Marketing > Gift Cards > Gift Card Accounts. Gift card product: virtual SKU
+  `STRIDE-GIFT-CARD` with custom options found by option SKU (`giftcard_amount`, `giftcard_recipient_name`,
+  `giftcard_recipient_email`, `giftcard_sender_name`, `giftcard_message`). GraphQL:
+  `cart { codilar_gift_options }`, `setCodilarGiftOptionsOnCart`, `applyCodilarGiftCardToCart`,
+  `removeCodilarGiftCardFromCart`, `codilarGiftCardSettings`, `codilarGiftCardBalance(code)`,
+  `customer { codilar_gift_cards }`, `CustomerOrder.codilar_gift_options`.
+  Gift card money is taken off the card when the order is placed; cancel/credit memo puts it back.
 - **`Codilar_StoreSetup`** — had a file-permission issue that broke the admin; fixed with
   `sudo chmod -R a+rX app/code/Codilar/StoreSetup`.
 
@@ -59,7 +70,10 @@ Home (hero slider, trust strip, categories, new arrivals, promo tiles, trending,
 viewed, newsletter) · Category pages with filters/sort/pagination · Search · PDP with colour+size pickers,
 gallery, reviews, related, recently viewed · Cart + mini cart · Checkout + success page · Account
 (login, register, orders, order detail, wishlist) · Loyalty reward (card, cart button, popup, banner) ·
-Welcome offer popup · Content pages + contact form · Shop all (`/products`).
+Welcome offer popup · Content pages + contact form · Shop all (`/products`) · Gifting: `/gift-cards`
+(buy + balance check), checkout "ship as a gift" + separate billing address, "Gift options" step
+(wrap, message, gift receipt), gift card box in the order summary, gift-card-only bags skip delivery,
+"My gift cards" on /account, gift details on the order page.
 
 ## Key files
 | Area | File |
@@ -73,6 +87,7 @@ Welcome offer popup · Content pages + contact form · Shop all (`/products`).
 | Home sections | `components/home/*` |
 | Footer / page links | `lib/info-pages.ts` |
 | Colour swatches | `lib/swatches.ts` — add a line here for every new colour option |
+| Gifting | `lib/gift-data.ts`, `lib/gift-actions.ts`, `components/gift/*`, `components/checkout/GiftOptionsForm.tsx`, `components/checkout/GiftCardForm.tsx`, `app/gift-cards/page.tsx` |
 
 ## Conventions
 - **Width:** every section is `mx-auto max-w-7xl px-4 sm:px-6 lg:px-8` (1280px), matching the header.

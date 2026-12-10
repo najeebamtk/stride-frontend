@@ -1,6 +1,7 @@
 import "server-only";
 
 import { unstable_rethrow } from "next/navigation";
+import { getGiftCardSettings, readGiftCardLine } from "./gift-data";
 import { magentoQuery, MagentoAuthError } from "./magento";
 import { getCustomerToken, getGuestCartId } from "./session";
 import type { Cart, CheckoutCart } from "./types";
@@ -35,6 +36,9 @@ const CART_FIELDS = `
     ... on ConfigurableCartItem {
       configurable_options { option_label value_label }
     }
+    ... on VirtualCartItem {
+      customizable_options { customizable_option_uid label values { value } }
+    }
   }
   prices {
     subtotal_excluding_tax { value currency }
@@ -42,6 +46,24 @@ const CART_FIELDS = `
     discounts { label amount { value currency } }
   }
   applied_coupons { code }
+  codilar_gift_options {
+    gift_wrap_available
+    gift_wrap_label
+    gift_wrap_fee { value currency }
+    gift_wrap
+    gift_wrap_amount { value currency }
+    gift_message_available
+    ship_as_gift
+    gift_receipt
+    gift_card_available
+    gift_card {
+      code
+      applied_amount { value currency }
+      balance { value currency }
+      remaining_after_order { value currency }
+      problem
+    }
+  }
 `;
 
 /** Full cart, or null when the shopper has no cart yet (or it expired). */
@@ -79,6 +101,17 @@ const CHECKOUT_FIELDS = `
       amount { value currency }
     }
   }
+  billing_address {
+    firstname
+    lastname
+    street
+    city
+    region { code label region_id }
+    postcode
+    country { code label }
+    telephone
+  }
+  gift_message { to from message }
   available_payment_methods { code title }
   selected_payment_method { code }
   prices { applied_taxes { label amount { value currency } } }
@@ -103,7 +136,7 @@ async function loadCart<T extends Cart>(fields: string): Promise<T | null> {
         {},
         { token },
       );
-      return clean(data.customerCart);
+      return clean(data.customerCart, await getGiftCardSettings());
     } catch (error) {
       // Token expired → fall through and show the guest cart (if any).
       if (!(error instanceof MagentoAuthError)) throw error;
@@ -118,7 +151,7 @@ async function loadCart<T extends Cart>(fields: string): Promise<T | null> {
       `query GuestCart($cartId: String!) { cart(cart_id: $cartId) { ${fields} } }`,
       { cartId },
     );
-    return clean(data.cart);
+    return clean(data.cart, await getGiftCardSettings());
   } catch (error) {
     // Magento said no → the saved guest cart is gone (ordered, expired, or merged
     // into a customer cart). Treat as "no cart". Anything else (network down) is a real error.
@@ -140,7 +173,13 @@ export async function getCartQuantity(): Promise<number> {
   }
 }
 
-/** Magento may return null entries for items whose product was deleted. */
-function clean<T extends Cart>(cart: T): T {
-  return { ...cart, items: (cart.items ?? []).filter(Boolean) };
+/**
+ * Magento may return null entries for items whose product was deleted.
+ * Gift card lines also get their recipient/amount details attached (item.gift_card).
+ */
+function clean<T extends Cart>(cart: T, giftCardSettings: Awaited<ReturnType<typeof getGiftCardSettings>>): T {
+  const items = (cart.items ?? [])
+    .filter(Boolean)
+    .map((item) => ({ ...item, gift_card: readGiftCardLine(item, giftCardSettings) }));
+  return { ...cart, items };
 }

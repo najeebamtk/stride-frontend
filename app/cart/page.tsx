@@ -4,6 +4,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import CartItemControls from "@/components/cart/CartItemControls";
 import CouponForm from "@/components/cart/CouponForm";
+import GiftCardArt from "@/components/gift/GiftCardArt";
+import GiftIcon from "@/components/ui/GiftIcon";
 import { WELCOME_OFFER } from "@/lib/coupons";
 import { getCart } from "@/lib/cart-data";
 import { getLoyaltyReward, isSignedIn } from "@/lib/customer";
@@ -66,6 +68,7 @@ async function CartContent() {
 }
 
 function CartLine({ item }: { item: CartItem }) {
+  if (item.gift_card) return <GiftCardLine item={item} />;
   const href = routes.product(item.product.url_key);
   const image = item.product.small_image?.url;
 
@@ -101,6 +104,35 @@ function CartLine({ item }: { item: CartItem }) {
   );
 }
 
+/** A gift card in the bag: card art, who it's for and the message, instead of size/colour. */
+function GiftCardLine({ item }: { item: CartItem }) {
+  const card = item.gift_card!;
+  return (
+    <li className="flex gap-4 py-6 sm:gap-6">
+      <Link href={routes.giftCards} className="relative h-28 w-24 shrink-0 overflow-hidden rounded-xl sm:h-32 sm:w-28">
+        <GiftCardArt size="thumb" amount={formatPrice(item.prices.price)} />
+      </Link>
+      <div className="flex flex-1 flex-col justify-between gap-3 sm:flex-row">
+        <div className="min-w-0">
+          <Link href={routes.giftCards} className="font-medium hover:text-accent">
+            {item.product.name}
+          </Link>
+          <p className="mt-1 text-sm text-stone-600">
+            For <span className="font-medium text-stone-900">{card.recipient_name}</span>
+            <span className="text-stone-500"> · {card.recipient_email}</span>
+          </p>
+          <p className="text-xs text-stone-500">From {card.sender_name} · delivered by email</p>
+          {card.message && <p className="mt-1 line-clamp-2 text-xs italic text-stone-500">&ldquo;{card.message}&rdquo;</p>}
+          <div className="mt-3">
+            <CartItemControls uid={item.uid} quantity={item.quantity} productName={item.product.name} />
+          </div>
+        </div>
+        <p className="font-semibold sm:text-right">{formatPrice(item.prices.row_total)}</p>
+      </div>
+    </li>
+  );
+}
+
 function CartSummary({ cart, signedIn, reward }: { cart: Cart; signedIn: boolean; reward: LoyaltyReward | null }) {
   // Offer the customer's unused loyalty code as a one-click apply.
   const rewardOffer =
@@ -109,6 +141,8 @@ function CartSummary({ cart, signedIn, reward }: { cart: Cart; signedIn: boolean
       : undefined;
 
   const { subtotal_excluding_tax, grand_total, discounts } = cart.prices;
+  const gift = cart.codilar_gift_options;
+  const giftCard = gift?.gift_card;
 
   return (
     <aside className="h-fit rounded-2xl bg-stone-50 p-6 lg:sticky lg:top-24">
@@ -128,6 +162,18 @@ function CartSummary({ cart, signedIn, reward }: { cart: Cart; signedIn: boolean
           <dt className="text-stone-600">Shipping</dt>
           <dd className="text-stone-500">Calculated at checkout</dd>
         </div>
+        {gift?.gift_wrap_amount && gift.gift_wrap_amount.value > 0 && (
+          <div className="flex justify-between">
+            <dt className="text-stone-600">{gift.gift_wrap_label}</dt>
+            <dd className="font-medium">{formatPrice(gift.gift_wrap_amount)}</dd>
+          </div>
+        )}
+        {giftCard && giftCard.applied_amount.value > 0 && (
+          <div className="flex justify-between text-emerald-700">
+            <dt>Gift card …{giftCard.code.slice(-4)}</dt>
+            <dd>−{formatPrice(giftCard.applied_amount)}</dd>
+          </div>
+        )}
         <div className="flex justify-between border-t border-stone-200 pt-3 text-base">
           <dt className="font-semibold">Total</dt>
           <dd className="font-bold">{grand_total ? formatPrice(grand_total) : "—"}</dd>
@@ -159,6 +205,14 @@ function CartSummary({ cart, signedIn, reward }: { cart: Cart; signedIn: boolean
         className="mt-6 block w-full rounded-full bg-stone-900 px-6 py-3.5 text-center text-sm font-semibold text-white hover:bg-stone-700"
       >
         Proceed to checkout
+      </Link>
+
+      <Link
+        href={routes.giftCards}
+        className="mt-4 flex items-center justify-center gap-2 text-sm text-stone-600 hover:text-stone-900"
+      >
+        <GiftIcon className="h-4 w-4" />
+        Give a Stride gift card
       </Link>
 
     </aside>

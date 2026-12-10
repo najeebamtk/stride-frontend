@@ -1,16 +1,21 @@
 import Image from "next/image";
 import CouponForm from "@/components/cart/CouponForm";
+import GiftCardArt from "@/components/gift/GiftCardArt";
+import GiftCardForm from "./GiftCardForm";
 import { formatPrice, isRealImage } from "@/lib/format";
 import type { CheckoutCart } from "@/lib/types";
 
 /**
  * Right-hand order summary. Every number here is calculated by Magento
- * (subtotal, coupon discount, shipping, tax, grand total), so it always
- * matches what the order will actually charge.
+ * (subtotal, coupon discount, shipping, tax, gift wrapping, gift card, grand total),
+ * so it always matches what the order will actually charge.
  */
 export default function OrderSummary({ cart }: { cart: CheckoutCart }) {
   const shipping = cart.shipping_addresses[0]?.selected_shipping_method;
   const { subtotal_excluding_tax, grand_total, discounts, applied_taxes } = cart.prices;
+  const gift = cart.codilar_gift_options;
+  const wrapAmount = gift?.gift_wrap_amount;
+  const giftCard = gift?.gift_card;
 
   return (
     <aside className="h-fit rounded-2xl bg-stone-50 p-6 lg:sticky lg:top-24">
@@ -22,7 +27,11 @@ export default function OrderSummary({ cart }: { cart: CheckoutCart }) {
           return (
             <li key={item.uid} className="flex gap-3">
               <div className="relative h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-stone-200">
-                {isRealImage(image) && <Image src={image} alt={item.product.name} fill sizes="56px" className="object-cover" />}
+                {item.gift_card ? (
+                  <GiftCardArt size="thumb" amount={formatPrice(item.prices.price)} />
+                ) : (
+                  isRealImage(image) && <Image src={image} alt={item.product.name} fill sizes="56px" className="object-cover" />
+                )}
                 <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-stone-700 px-1 text-[10px] font-bold text-white">
                   {item.quantity}
                 </span>
@@ -35,6 +44,11 @@ export default function OrderSummary({ cart }: { cart: CheckoutCart }) {
                       {o.option_label}: {o.value_label}
                     </p>
                   ))}
+                  {item.gift_card && (
+                    <p className="text-xs text-stone-500">
+                      For {item.gift_card.recipient_name} · by email
+                    </p>
+                  )}
                 </div>
                 <p className="font-medium">{formatPrice(item.prices.row_total)}</p>
               </div>
@@ -47,6 +61,7 @@ export default function OrderSummary({ cart }: { cart: CheckoutCart }) {
           totals below are re-calculated by Magento straight away. */}
       <div className="mt-2 border-t border-stone-200">
         <CouponForm appliedCode={cart.applied_coupons?.[0]?.code} />
+        {(giftCard || gift?.gift_card_available) && <GiftCardForm applied={giftCard ?? null} />}
       </div>
 
       <dl className="mt-2 space-y-3 border-t border-stone-200 pt-4 text-sm">
@@ -54,14 +69,20 @@ export default function OrderSummary({ cart }: { cart: CheckoutCart }) {
         {discounts?.map((d) => (
           <Row key={d.label} label={d.label} value={`−${formatPrice(d.amount)}`} className="text-emerald-700" />
         ))}
-        <Row
-          label={shipping ? `Shipping (${shipping.carrier_title})` : "Shipping"}
-          value={shipping ? (shipping.amount.value === 0 ? "Free" : formatPrice(shipping.amount)) : "Next step"}
-          muted={!shipping}
-        />
+        {!cart.is_virtual && (
+          <Row
+            label={shipping ? `Shipping (${shipping.carrier_title})` : "Shipping"}
+            value={shipping ? (shipping.amount.value === 0 ? "Free" : formatPrice(shipping.amount)) : "Next step"}
+            muted={!shipping}
+          />
+        )}
+        {wrapAmount && wrapAmount.value > 0 && <Row label={gift?.gift_wrap_label ?? "Gift wrapping"} value={formatPrice(wrapAmount)} />}
         {applied_taxes?.map((t) => (
           <Row key={t.label} label={t.label} value={formatPrice(t.amount)} />
         ))}
+        {giftCard && giftCard.applied_amount.value > 0 && (
+          <Row label="Gift card" value={`−${formatPrice(giftCard.applied_amount)}`} className="text-emerald-700" />
+        )}
         <div className="flex justify-between border-t border-stone-200 pt-3 text-base">
           <dt className="font-semibold">Total</dt>
           <dd className="font-bold">{grand_total ? formatPrice(grand_total) : "—"}</dd>

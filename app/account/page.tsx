@@ -7,6 +7,7 @@ import { getCustomer } from "@/lib/customer";
 import { formatOrderDate, formatPrice, routes } from "@/lib/format";
 import OrderStatusBadge from "@/components/account/OrderStatusBadge";
 import LoyaltyRewardCard, { LoyaltyRewardSkeleton } from "@/components/account/LoyaltyRewardCard";
+import GiftCardsCard, { GiftCardsSkeleton } from "@/components/account/GiftCardsCard";
 
 export const metadata: Metadata = { title: "My account" };
 
@@ -71,6 +72,11 @@ async function AccountContent() {
       {/* Own Suspense: the reward is a separate Magento call, so it streams in without holding up the rest. */}
       <Suspense fallback={<LoyaltyRewardSkeleton />}>
         <LoyaltyRewardCard />
+      </Suspense>
+
+      {/* Gift cards this customer bought (Codilar_Gifting). Own Suspense for the same reason. */}
+      <Suspense fallback={<GiftCardsSkeleton />}>
+        <GiftCardsCard />
       </Suspense>
 
       <section id="orders" className="mt-6 scroll-mt-24 rounded-2xl border border-stone-200 p-6">

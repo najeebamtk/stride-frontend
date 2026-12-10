@@ -12,6 +12,7 @@ export const INFO_NAV = [
       { label: "Contact us", href: "/contact-us" },
       { label: "FAQ", href: "/faq" },
       { label: "Shipping & returns", href: "/shipping-returns" },
+      { label: "Gift cards", href: "/gift-cards" },
     ],
   },
   {

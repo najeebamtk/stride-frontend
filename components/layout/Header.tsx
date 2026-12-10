@@ -36,6 +36,14 @@ export default async function Header() {
             {categories.map((cat) => (
               <MegaMenuItem key={cat.id} category={cat} />
             ))}
+            <li className="flex items-stretch">
+              <Link
+                href={routes.giftCards}
+                className="flex items-center whitespace-nowrap px-4 text-sm font-medium text-stone-600 transition-colors hover:text-stone-900"
+              >
+                Gift cards
+              </Link>
+            </li>
           </ul>
         </nav>
 

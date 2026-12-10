@@ -20,6 +20,9 @@ export const routes = {
   wishlist: "/account/wishlist",
   login: "/account/login",
   register: "/account/register",
+  giftCards: "/gift-cards",
+  giftCardBalance: "/gift-cards#balance",
+  myGiftCards: "/account#gift-cards",
 };
 
 /**
@@ -42,5 +45,17 @@ export function formatOrderDate(magentoDate: string, { time = false }: { time?: 
     month: "short",
     year: "numeric",
     ...(time ? { hour: "numeric", minute: "2-digit", hour12: true } : {}),
+  });
+}
+
+/** "2027-12-10" (a date with no time, e.g. a gift card expiry) → "10 Dec 2027". */
+export function formatDay(ymd: string): string {
+  const [y, m, d] = ymd.slice(0, 10).split("-").map(Number);
+  if (!y || !m || !d) return ymd;
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
   });
 }

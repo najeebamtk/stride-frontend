@@ -11,11 +11,12 @@ import { clearGuestCartId } from "./session";
  *
  * Magento's GraphQL checkout is the same sequence Luma's one-page checkout runs:
  *
- *   Step 1  Shipping address  setGuestEmailOnCart (guests only)
- *                             setShippingAddressesOnCart
- *                             setBillingAddressOnCart (same as shipping)
+ *   Step 1  Addresses         setGuestEmailOnCart (guests only)
+ *                             setShippingAddressesOnCart (skipped when only gift cards: nothing to ship)
+ *                             setBillingAddressOnCart (same as shipping, or the buyer's own)
  *   Step 2  Delivery method   setShippingMethodsOnCart
- *   Step 3  Payment           setPaymentMethodOnCart
+ *   Step 3  Gift options      setCodilarGiftOptionsOnCart (gift-actions.ts; optional)
+ *   Step 4  Payment           setPaymentMethodOnCart
  *                             placeOrder → quote becomes a sales order
  *
  * Every answer is stored on the cart (quote) in Magento, not in the browser.
@@ -43,39 +44,78 @@ function magentoMessage(error: unknown, fallback: string) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Step 1: contact + shipping address                                  */
+/* Step 1: contact + addresses                                         */
 /* ------------------------------------------------------------------ */
 
+const ADDRESS_FIELDS = ["firstname", "lastname", "street1", "street2", "city", "country_code", "region_id", "region", "postcode", "telephone"] as const;
+type AddressField = (typeof ADDRESS_FIELDS)[number];
+
+const REQUIRED_ADDRESS: [AddressField, string][] = [
+  ["firstname", "first name"],
+  ["lastname", "last name"],
+  ["street1", "street address"],
+  ["city", "city"],
+  ["country_code", "country"],
+  ["postcode", "postal code"],
+  ["telephone", "phone number"],
+];
+
+/** Reads one address from the form. prefix "" = main address, "billing_" = billing address. */
+function readAddress(formData: FormData, prefix: string): Record<AddressField, string> {
+  return Object.fromEntries(ADDRESS_FIELDS.map((name) => [name, field(formData, prefix + name)])) as Record<AddressField, string>;
+}
+
+function missingFields(address: Record<AddressField, string>) {
+  return REQUIRED_ADDRESS.filter(([key]) => !address[key]).map(([, label]) => label);
+}
+
+/** Form values → Magento's CartAddressInput. */
+function toCartAddress(values: Record<AddressField, string>, saveInAddressBook: boolean) {
+  return {
+    firstname: values.firstname,
+    lastname: values.lastname,
+    street: [values.street1, values.street2].filter(Boolean),
+    city: values.city,
+    country_code: values.country_code,
+    postcode: values.postcode,
+    telephone: values.telephone,
+    // Countries with a state list (US, IN…) send region_id; others send free text.
+    ...(values.region_id ? { region_id: Number(values.region_id) } : { region: values.region }),
+    save_in_address_book: saveInAddressBook,
+  };
+}
+
+/**
+ * Step 1. Saves, depending on the cart:
+ *   - normal bag:        shipping address + billing address (same, or a different one)
+ *   - "ship as a gift":  the RECIPIENT's address for shipping + the buyer's own billing address
+ *   - only gift cards:   nothing to ship (virtual cart) → just the billing address
+ */
 export async function saveShippingAddress(
   _prev: CheckoutFormState,
   formData: FormData,
 ): Promise<CheckoutFormState> {
-  const values = {
-    email: field(formData, "email"),
-    firstname: field(formData, "firstname"),
-    lastname: field(formData, "lastname"),
-    street1: field(formData, "street1"),
-    street2: field(formData, "street2"),
-    city: field(formData, "city"),
-    country_code: field(formData, "country_code"),
-    region_id: field(formData, "region_id"),
-    region: field(formData, "region"),
-    postcode: field(formData, "postcode"),
-    telephone: field(formData, "telephone"),
-  };
+  const main = readAddress(formData, "");
+  const billing = readAddress(formData, "billing_");
+  const email = field(formData, "email");
+  const shipAsGift = formData.get("ship_as_gift") === "on";
+  const billingSame = !shipAsGift && formData.get("billing_same") !== "off";
   const saveInAddressBook = formData.get("save_in_address_book") === "on";
 
-  const required: [keyof typeof values, string][] = [
-    ["firstname", "first name"],
-    ["lastname", "last name"],
-    ["street1", "street address"],
-    ["city", "city"],
-    ["country_code", "country"],
-    ["postcode", "postal code"],
-    ["telephone", "phone number"],
-  ];
-  const missing = required.filter(([key]) => !values[key]).map(([, label]) => label);
-  if (missing.length) return { error: `Please enter your ${missing.join(", ")}.`, values };
+  // Typed values go back to the form if something is wrong, so nothing is lost.
+  const values: Record<string, string> = {
+    email,
+    ...main,
+    ...Object.fromEntries(Object.entries(billing).map(([k, v]) => [`billing_${k}`, v])),
+    ship_as_gift: shipAsGift ? "on" : "",
+    billing_same: billingSame ? "on" : "off",
+  };
+
+  const missing = missingFields(main);
+  if (missing.length) {
+    const whose = shipAsGift ? "the recipient's" : "your";
+    return { error: `Please enter ${whose} ${missing.join(", ")}.`, values };
+  }
 
   try {
     const cart = await resolveCart({ create: false });
@@ -83,55 +123,61 @@ export async function saveShippingAddress(
 
     // Guests: Magento needs an email to send the order confirmation to.
     if (!cart.token) {
-      if (!EMAIL_PATTERN.test(values.email)) return { error: "Please enter a valid email address.", values };
+      if (!EMAIL_PATTERN.test(email)) return { error: "Please enter a valid email address.", values };
       await magentoQuery(
         `mutation SetGuestEmail($cartId: String!, $email: String!) {
           setGuestEmailOnCart(input: { cart_id: $cartId, email: $email }) { cart { email } }
         }`,
-        { cartId: cart.cartId, email: values.email },
+        { cartId: cart.cartId, email },
       );
     }
 
-    const address = {
-      firstname: values.firstname,
-      lastname: values.lastname,
-      street: [values.street1, values.street2].filter(Boolean),
-      city: values.city,
-      country_code: values.country_code,
-      postcode: values.postcode,
-      telephone: values.telephone,
-      // Countries with a state list (US, IN…) send region_id; others send free text.
-      ...(values.region_id ? { region_id: Number(values.region_id) } : { region: values.region }),
-      // Only customers have an address book.
-      save_in_address_book: !!cart.token && saveInAddressBook,
-    };
-
-    await magentoQuery(
-      `mutation SetShippingAddress($cartId: String!, $address: CartAddressInput!) {
-        setShippingAddressesOnCart(input: {
-          cart_id: $cartId
-          shipping_addresses: [{ address: $address }]
-        }) {
-          cart { shipping_addresses { city } }
-        }
-      }`,
-      { cartId: cart.cartId, address },
-      { token: cart.token },
-    );
-
-    // Billing = shipping. (A "different billing address" option could be added later.)
-    await magentoQuery(
-      `mutation SetBillingAddress($cartId: String!) {
-        setBillingAddressOnCart(input: {
-          cart_id: $cartId
-          billing_address: { same_as_shipping: true }
-        }) {
-          cart { billing_address { city } }
-        }
-      }`,
+    const { cart: info } = await magentoQuery<{ cart: { is_virtual: boolean } }>(
+      `query CartIsVirtual($cartId: String!) { cart(cart_id: $cartId) { is_virtual } }`,
       { cartId: cart.cartId },
       { token: cart.token },
     );
+
+    // Only customers have an address book.
+    const canSave = !!cart.token && saveInAddressBook;
+
+    if (info.is_virtual) {
+      // Nothing to ship (only gift cards): the address is the billing address.
+      await setBilling(cart.cartId, cart.token, { address: toCartAddress(main, canSave) });
+    } else {
+      if (!billingSame) {
+        const missingBilling = missingFields(billing);
+        if (missingBilling.length) return { error: `Please enter your billing ${missingBilling.join(", ")}.`, values };
+      }
+
+      await magentoQuery(
+        `mutation SetShippingAddress($cartId: String!, $address: CartAddressInput!) {
+          setShippingAddressesOnCart(input: {
+            cart_id: $cartId
+            shipping_addresses: [{ address: $address }]
+          }) {
+            cart { shipping_addresses { city } }
+          }
+        }`,
+        { cartId: cart.cartId, address: toCartAddress(main, canSave) },
+        { token: cart.token },
+      );
+
+      await setBilling(
+        cart.cartId,
+        cart.token,
+        billingSame ? { same_as_shipping: true } : { address: toCartAddress(billing, false) },
+      );
+
+      // Remember "ship as a gift" on the order (Codilar_Gifting), so the warehouse knows.
+      await magentoQuery(
+        `mutation SetShipAsGift($cartId: String!, $shipAsGift: Boolean!) {
+          setCodilarGiftOptionsOnCart(input: { cart_id: $cartId, ship_as_gift: $shipAsGift }) { cart { id } }
+        }`,
+        { cartId: cart.cartId, shipAsGift },
+        { token: cart.token },
+      );
+    }
 
     refresh();
     return { ok: true };
@@ -139,6 +185,18 @@ export async function saveShippingAddress(
     console.warn("[checkout] saveShippingAddress failed:", error instanceof Error ? error.message : error);
     return { error: magentoMessage(error, "Couldn't save your address. Please try again."), values };
   }
+}
+
+async function setBilling(cartId: string, token: string | undefined, billingAddress: Record<string, unknown>) {
+  await magentoQuery(
+    `mutation SetBillingAddress($cartId: String!, $billing: BillingAddressInput!) {
+      setBillingAddressOnCart(input: { cart_id: $cartId, billing_address: $billing }) {
+        cart { billing_address { city } }
+      }
+    }`,
+    { cartId, billing: billingAddress },
+    { token },
+  );
 }
 
 /* ------------------------------------------------------------------ */

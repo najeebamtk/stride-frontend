@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { OPEN_MINI_CART_EVENT } from "@/lib/cart-events";
 import { formatPrice, isRealImage, routes } from "@/lib/format";
 import type { Cart } from "@/lib/types";
+import GiftCardArt from "@/components/gift/GiftCardArt";
 import CartItemControls from "./CartItemControls";
 import CartLinkView from "./CartLinkView";
 
@@ -116,10 +117,14 @@ export default function MiniCart({ cart }: { cart: Cart | null }) {
             <ul className="flex-1 divide-y divide-stone-100 overflow-y-auto px-6">
               {items.map((item) => {
                 const image = item.product.small_image?.url;
+                // Gift cards link to the gift card page (they have no product page) and show the card art.
+                const href = item.gift_card ? routes.giftCards : routes.product(item.product.url_key);
                 return (
                   <li key={item.uid} className="flex gap-4 py-5">
-                    <Link href={routes.product(item.product.url_key)} className="relative h-24 w-20 shrink-0 overflow-hidden rounded-lg bg-stone-100">
-                      {isRealImage(image) ? (
+                    <Link href={href} className="relative h-24 w-20 shrink-0 overflow-hidden rounded-lg bg-stone-100">
+                      {item.gift_card ? (
+                        <GiftCardArt size="thumb" amount={formatPrice(item.prices.price)} />
+                      ) : isRealImage(image) ? (
                         <Image src={image} alt={item.product.name} fill sizes="80px" className="object-cover" />
                       ) : (
                         <span className="flex h-full items-center justify-center text-[10px] text-stone-400">No image</span>
@@ -127,7 +132,7 @@ export default function MiniCart({ cart }: { cart: Cart | null }) {
                     </Link>
                     <div className="flex flex-1 flex-col gap-2">
                       <div className="flex justify-between gap-3">
-                        <Link href={routes.product(item.product.url_key)} className="text-sm font-medium hover:text-accent">
+                        <Link href={href} className="text-sm font-medium hover:text-accent">
                           {item.product.name}
                         </Link>
                         <p className="text-sm font-semibold">{formatPrice(item.prices.row_total)}</p>
@@ -137,6 +142,9 @@ export default function MiniCart({ cart }: { cart: Cart | null }) {
                           {opt.option_label}: {opt.value_label}
                         </p>
                       ))}
+                      {item.gift_card && (
+                        <p className="text-xs text-stone-500">For {item.gift_card.recipient_name} · by email</p>
+                      )}
                       <CartItemControls uid={item.uid} quantity={item.quantity} productName={item.product.name} />
                     </div>
                   </li>

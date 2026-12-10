@@ -174,6 +174,19 @@ export type CartItem = {
   };
   /** Only on configurable items, e.g. [{ option_label: "Size", value_label: "9" }]. */
   configurable_options?: { option_label: string; value_label: string }[];
+  /** Custom options typed in by the shopper (gift card amount, recipient…). Raw from Magento. */
+  customizable_options?: { customizable_option_uid: string; label: string; values: { value: string }[] }[];
+  /** Set when this line is a Stride gift card (worked out in cart-data.ts). */
+  gift_card?: GiftCardLine | null;
+};
+
+/** What the shopper typed when buying a gift card. */
+export type GiftCardLine = {
+  amount: number;
+  recipient_name: string;
+  recipient_email: string;
+  sender_name: string;
+  message: string;
 };
 
 export type Cart = {
@@ -187,6 +200,90 @@ export type Cart = {
   };
   /** Coupon codes applied to this cart (Magento allows one by default). */
   applied_coupons: { code: string }[] | null;
+  /** Gift wrapping, gift card… (Magento module Codilar_Gifting). */
+  codilar_gift_options: CartGiftOptions | null;
+};
+
+/* ---- Gifting (Codilar_Gifting) ---- */
+
+export type AppliedGiftCard = {
+  code: string;
+  /** How much of this order the card pays. */
+  applied_amount: Money;
+  /** Balance on the card right now. */
+  balance: Money;
+  remaining_after_order: Money;
+  /** Why it can't be used any more (expired, disabled…), or null. */
+  problem: string | null;
+};
+
+export type CartGiftOptions = {
+  gift_wrap_available: boolean;
+  gift_wrap_label: string;
+  gift_wrap_fee: Money;
+  gift_wrap: boolean;
+  gift_wrap_amount: Money | null;
+  gift_message_available: boolean;
+  ship_as_gift: boolean;
+  gift_receipt: boolean;
+  gift_card: AppliedGiftCard | null;
+  gift_card_available: boolean;
+};
+
+export type GiftMessage = { to: string; from: string; message: string };
+
+export type GiftCardStatus = "ACTIVE" | "USED" | "EXPIRED" | "DISABLED";
+
+/** A gift card the customer bought (My account, order detail). */
+export type GiftCard = {
+  code: string;
+  initial_balance: Money;
+  balance: Money;
+  status: GiftCardStatus;
+  expires_at: string | null;
+  recipient_name: string | null;
+  recipient_email: string | null;
+  sender_name: string | null;
+  message: string | null;
+  order_number: string | null;
+  email_sent: boolean;
+  created_at: string;
+};
+
+/** Everything the /gift-cards page needs to sell a card through addProductsToCart. */
+export type GiftCardSettings = {
+  product_sku: string;
+  currency: string;
+  preset_amounts: number[];
+  min_amount: number;
+  max_amount: number;
+  lifetime_days: number;
+  max_message_length: number;
+  option_uids: {
+    amount: string;
+    recipient_name: string;
+    recipient_email: string;
+    sender_name: string;
+    message: string;
+  };
+};
+
+export type GiftCardBalance = {
+  masked_code: string;
+  balance: Money;
+  status: GiftCardStatus;
+  expires_at: string | null;
+};
+
+export type OrderGiftOptions = {
+  gift_wrap: boolean;
+  gift_wrap_amount: Money | null;
+  ship_as_gift: boolean;
+  gift_receipt: boolean;
+  gift_message: GiftMessage | null;
+  gift_card_code: string | null;
+  gift_card_amount: Money | null;
+  issued_gift_cards: GiftCard[];
 };
 
 /* ---- Customer ---- */
@@ -248,6 +345,8 @@ export type CustomerOrderFull = {
   billing_address: OrderAddress | null;
   payment_methods: { name: string; type: string }[] | null;
   applied_coupons: { code: string }[] | null;
+  /** Null if Codilar_Gifting isn't installed. */
+  codilar_gift_options: OrderGiftOptions | null;
   items: OrderDetailLine[];
   total: {
     grand_total: Money;
@@ -313,8 +412,12 @@ export type ShippingCartAddress = CartAddress & {
 /** The cart plus everything checkout needs. */
 export type CheckoutCart = Cart & {
   email: string | null;
+  /** True when nothing needs shipping (only gift cards): no delivery step. */
   is_virtual: boolean;
   shipping_addresses: ShippingCartAddress[];
+  billing_address: CartAddress | null;
+  /** Order-level gift message (Magento's own Cart.gift_message). */
+  gift_message: GiftMessage | null;
   available_payment_methods: { code: string; title: string }[];
   selected_payment_method: { code: string } | null;
   prices: Cart["prices"] & { applied_taxes: { label: string; amount: Money }[] | null };

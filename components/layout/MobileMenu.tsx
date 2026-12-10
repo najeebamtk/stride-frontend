@@ -105,6 +105,11 @@ export default function MobileMenu({ categories }: { categories: MobileMenuCateg
                 </details>
               </li>
             ))}
+            <li className="border-b border-stone-200">
+              <Link href={routes.giftCards} className="flex min-h-14 items-center text-base font-semibold text-stone-900">
+                Gift cards
+              </Link>
+            </li>
           </ul>
         </div>
       </div>
