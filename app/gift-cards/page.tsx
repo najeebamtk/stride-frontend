@@ -6,6 +6,8 @@ import SectionHeading from "@/components/home/SectionHeading";
 import GiftIcon from "@/components/ui/GiftIcon";
 import { getGiftCardSettings } from "@/lib/gift-data";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Gift cards",
   description: "Send a Stride gift card by email. Choose an amount, add a personal message, and let them pick the shoes.",
